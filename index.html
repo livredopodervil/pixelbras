@@ -6,30 +6,30 @@
 <title>PixelBras - Studio WebGL</title>
 
 <!-- Metatags de SEO e Compartilhamento Social (Social Preview) -->
-<meta name="description" content="PixelBras é o aplicativo brasileiro de pixel art e animação quadro a quadro online, leve e profissional com suporte a camadas, onion skin e exportações em GIF/WebP.">
+
 <meta name="author" content="João Almeida Duarte">
 
 <!-- Open Graph / Facebook / WhatsApp -->
-<meta property="og:type" content="website">
-<meta property="og:url" content="https://joao-almeida-duarte.github.io/pixelbras/">
-<meta property="og:title" content="PixelBras - O aplicativo de pixel art do Brasil! (faz animações)">
-<meta property="og:description" content="Crie, edite e anime pixel art direto no seu navegador com controle de FPS, Onion Skin e exportação GIF/WebP Animado.">
-<meta property="og:image" content="https://joao-almeida-duarte.github.io/pixelbras/thumbnail.jpg?v=2">
-<meta property="og:image:type" content="image/jpeg">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
+
+
+
+
+
+
+
+
 
 <!-- Twitter -->
-<meta property="twitter:card" content="summary_large_image">
-<meta property="twitter:url" content="https://joao-almeida-duarte.github.io/pixelbras/">
-<meta property="twitter:title" content="PixelBras - O aplicativo de pixel art do Brasil! (faz animações)">
-<meta property="twitter:description" content="Crie, edite e anime pixel art direto no seu navegador com controle de FPS, Onion Skin e exportação GIF/WebP Animado.">
-<meta property="twitter:image" content="https://joao-almeida-duarte.github.io/pixelbras/thumbnail.jpg?v=2">
+
+
+
+
+
 <script src="https://cdn.tailwindcss.com"></script>
 <style>
   html, body {
     margin: 0; padding: 0; width: 100%; height: 100dvh;
-    overflow: hidden; overscroll-behavior: none; touch-action: none;
+    overflow: hidden; overscroll-behavior: none; touch-action: auto;
     background-color: #121214; user-select: none; -webkit-user-select: none;
   }
   canvas {
@@ -50,8 +50,28 @@
     .overflow-x-auto::-webkit-scrollbar-thumb:hover { background: #52525b; }
     .overflow-x-auto { scrollbar-width: thin; scrollbar-color: #3f3f46 #18181b; }
   }
-  #canvas { will-change: transform; }
+  #workspace { touch-action: none; min-height: 0; }
+  #glcanvas { flex: none; border: 0; outline: 2px solid #3f3f46;
+    border-radius: 0; transition: none; image-rendering: pixelated; }
+  #framesList { touch-action: pan-x; min-width: 0; overscroll-behavior-x: contain; }
+  #framesList * { touch-action: pan-x; }
+
 </style>
+
+<meta name="description" content="Crie desenhos, personagens e animações em pixel art diretamente no navegador. Trabalhe com camadas, pincéis personalizados e exportação PNG, GIF e WebP.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="PixelBras — Studio de Pixel Art e Animação">
+<meta property="og:description" content="Crie desenhos, personagens e animações em pixel art diretamente no navegador. Trabalhe com camadas, pincéis personalizados e exportação PNG, GIF e WebP.">
+<meta property="og:url" content="https://rogerioduarte.org/PixelBras/">
+<meta property="og:image" content="https://rogerioduarte.org/PixelBras/thumbnail.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="PixelBras — Studio de Pixel Art e Animação">
+<meta name="twitter:description" content="Crie desenhos, personagens e animações em pixel art diretamente no navegador. Trabalhe com camadas, pincéis personalizados e exportação PNG, GIF e WebP.">
+<meta name="twitter:image" content="https://rogerioduarte.org/PixelBras/thumbnail.jpg">
 </head>
 <body class="flex flex-col justify-between text-zinc-200 font-sans">
 
@@ -349,7 +369,7 @@
         <button id="closeImportModal" class="text-zinc-400 hover:text-white text-lg leading-none px-2">&times;</button>
       </div>
       <input type="file" id="fileInput" accept="image/*" class="text-xs text-zinc-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-zinc-800 file:text-sky-400">
-      
+
       <div class="grid grid-cols-2 gap-2 text-xs">
         <label class="flex flex-col gap-1">
           <span class="text-zinc-400">Largura (px):</span>
@@ -631,13 +651,15 @@
       drawH = availH;
       drawW = availH * ratio;
     }
-    const cssW = Math.max(1, Math.floor(drawW));
-    const cssH = Math.max(1, Math.floor(drawH));
+    const base = Math.max(1 / Math.max(state.gridW, state.gridH), drawW / state.gridW);
+    const cssW = state.gridW * base, cssH = state.gridH * base;
     canvas.style.width = cssW + 'px';
     canvas.style.height = cssH + 'px';
-    // Garante resolução interna suficiente para nunca pular pixels de 1px em telas grandes
-    const targetBufW = Math.max(state.gridW, cssW);
-    const targetBufH = Math.max(state.gridH, cssH);
+    const limit = Math.min(2048, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
+    const scale = Math.max(1, Math.min(Math.ceil(base * (window.devicePixelRatio || 1)),
+      Math.floor(limit / Math.max(state.gridW, state.gridH))));
+    const targetBufW = state.gridW * scale;
+    const targetBufH = state.gridH * scale;
     if (canvas.width !== targetBufW || canvas.height !== targetBufH) {
       canvas.width = targetBufW;
       canvas.height = targetBufH;
@@ -651,12 +673,25 @@
     applyTransform();
   }
 
+  function effectiveZoom() {
+    const base = (parseFloat(canvas.style.width) || state.gridW) / state.gridW;
+    const dpr = window.devicePixelRatio || 1;
+    const physical = base * state.zoomLevel * dpr;
+    // Below one physical pixel per texel, uniform display is impossible.
+    return physical < 1 ? state.zoomLevel : Math.max(1, Math.round(physical)) / (base * dpr);
+  }
   function applyTransform() {
     if (!window._pbTransformRaf) {
       window._pbTransformRaf = requestAnimationFrame(() => {
         window._pbTransformRaf = null;
-        canvas.style.transform = `translate3d(${state.panX}px, ${state.panY}px, 0) scale(${state.zoomLevel})`;
-        document.getElementById('zoomLabel').textContent = `${Math.round(state.zoomLevel * 100)}%`;
+        const zoom = effectiveZoom();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.style.transform = `translate3d(${state.panX}px, ${state.panY}px, 0) scale(${zoom})`;
+        const rect = canvas.getBoundingClientRect();
+        const dx = Math.round(rect.left * dpr) / dpr - rect.left;
+        const dy = Math.round(rect.top * dpr) / dpr - rect.top;
+        canvas.style.transform = `translate3d(${state.panX + dx}px, ${state.panY + dy}px, 0) scale(${zoom})`;
+        document.getElementById('zoomLabel').textContent = `${Math.round(zoom * 100)}%`;
         updateCellScreenPxUniform();
         if (_texAllocatedW === state.gridW && _texAllocatedH === state.gridH) {
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -692,7 +727,11 @@
   const MAX_GPU_LAYERS = Math.max(1, Math.min(12, MAX_HARDWARE_TEX_UNITS - TEX_UNIT_LAYER_BASE));
 
   const fsSource = `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
     precision mediump float;
+    #endif
     varying vec2 v_uv;
     uniform sampler2D u_prevTex;
     uniform sampler2D u_nextTex;
@@ -742,7 +781,7 @@
       }
       finalColor = mix(finalColor, composed.rgb, composed.a);
 
-      if (u_showGrid > 0.5) {
+      if (u_showGrid > 0.5 && u_cellScreenPx >= 4.0) {
         vec2 gridPos = fract(pixelCoord);
         float line = step(0.94, gridPos.x) + step(0.94, gridPos.y);
         finalColor = mix(finalColor, vec3(0.32, 0.32, 0.36), min(line, 1.0) * 0.45);
@@ -809,7 +848,7 @@
   function updateCellScreenPxUniform() {
     if (!uCellScreenPxLoc || !state.gridW) return;
     const cssW = parseFloat(canvas.style.width) || canvas.clientWidth || state.gridW;
-    const cellScreenPx = (cssW * state.zoomLevel) / state.gridW;
+    const cellScreenPx = (cssW * effectiveZoom()) / state.gridW;
     gl.uniform1f(uCellScreenPxLoc, cellScreenPx);
   }
 
@@ -1097,15 +1136,20 @@
   let _reusableMaskBuf = null;
   let _reusableSubBuf = null;
   let _framesUITimer = null;
+  const dirtyThumbs = new Set();
   let _texAllocatedW = 0, _texAllocatedH = 0;
 
   function scheduleFramesUIUpdate() {
-    if (state.isPlaying || document.getElementById('animPanel').classList.contains('hidden')) return;
+    if (state.isPlaying) return;
+    if (typeof transformEngine !== 'undefined' && transformEngine.state.active) {
+      for (const fr of state.frames) dirtyThumbs.add(fr);
+    } else dirtyThumbs.add(state.frames[state.activeFrameIdx]);
+    if (document.getElementById('animPanel').classList.contains('hidden')) return;
     if (_framesUITimer) return;
     _framesUITimer = setTimeout(() => {
       _framesUITimer = null;
       if (!state.isPlaying && !document.getElementById('animPanel').classList.contains('hidden')) {
-        renderFramesUI();
+        queueThumbs();
       }
     }, 120);
   }
@@ -2794,36 +2838,76 @@
     refreshAllUI();
   }
 
+  const thumbCards = new Map();
+  let thumbRaf = 0;
+  let lastTimelineScroll = -Infinity;
+  let timelineTouches = 0;
+  let thumbWake = 0;
+  function queueThumbs() {
+    if (animPanel.classList.contains('hidden') || state.isPlaying || thumbRaf) return;
+    if (timelineTouches || performance.now() - lastTimelineScroll < 160) {
+      if (!thumbWake) thumbWake = setTimeout(() => { thumbWake = 0; queueThumbs(); }, 180);
+      return;
+    }
+    thumbRaf = requestAnimationFrame(() => {
+      thumbRaf = 0;
+      if (animPanel.classList.contains('hidden') || state.isPlaying) return;
+      if (timelineTouches || performance.now() - lastTimelineScroll < 160) { queueThumbs(); return; }
+      const left = framesList.scrollLeft - 80;
+      const right = framesList.scrollLeft + framesList.clientWidth + 80;
+      const bounds = framesList.getBoundingClientRect();
+      for (const [fr, item] of thumbCards) {
+        if (!dirtyThumbs.has(fr)) continue;
+        const r = item.card.getBoundingClientRect();
+        const x = r.left - bounds.left + framesList.scrollLeft;
+        if (x + r.width < left || x > right) continue;
+        const idx = state.frames.indexOf(fr);
+        if (idx < 0) continue;
+        const source = renderFrameToCanvas2D(idx);
+        const ctx = item.thumb.getContext('2d');
+        ctx.clearRect(0, 0, 44, 44);
+        ctx.imageSmoothingEnabled = false;
+        const factor = 44 / Math.max(state.gridW, state.gridH);
+        const w = Math.max(1, Math.round(state.gridW * factor));
+        const h = Math.max(1, Math.round(state.gridH * factor));
+        ctx.drawImage(source, Math.floor((44-w)/2), Math.floor((44-h)/2), w, h);
+        dirtyThumbs.delete(fr);
+        queueThumbs(); // At most one full composition per animation frame.
+        break;
+      }
+    });
+  }
+  framesList.addEventListener('scroll', () => { lastTimelineScroll = performance.now(); queueThumbs(); }, {passive:true});
+  framesList.addEventListener('touchstart', e => { timelineTouches = e.touches.length; }, {passive:true});
+  for (const event of ['touchend', 'touchcancel']) framesList.addEventListener(event, e => {
+    timelineTouches = e.touches.length; lastTimelineScroll = performance.now(); queueThumbs();
+  }, {passive:true});
+  window.addEventListener('blur', () => { timelineTouches = 0; queueThumbs(); });
   function renderFramesUI() {
     selectedFrames = new Set(ListManager.normalizeSelection(selectedFrames, state.activeFrameIdx, state.frames.length));
     selectedFrames.add(state.activeFrameIdx);
-
     const multiBtn = document.getElementById('btnFrameMulti');
     multiBtn.classList.toggle('border-orange-500', frameMultiMode);
     multiBtn.classList.toggle('text-orange-400', frameMultiMode);
-
-    framesList.innerHTML = '';
+    const live = new Set(state.frames);
+    for (const [fr, item] of thumbCards) if (!live.has(fr)) {
+      item.card.remove(); thumbCards.delete(fr); dirtyThumbs.delete(fr);
+    }
+    for (const fr of dirtyThumbs) if (!live.has(fr)) dirtyThumbs.delete(fr);
+    const scroll = framesList.scrollLeft;
     state.frames.forEach((fr, idx) => {
-      const isSelected = idx === state.activeFrameIdx;
-      const isInGroup = selectedFrames.has(idx);
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = `relative flex flex-col items-center p-1 rounded-lg border shrink-0 transition ${
-        isSelected ? 'border-orange-500 bg-orange-950/50' :
-        isInGroup ? 'border-amber-500/80 bg-amber-950/30' :
-        'border-zinc-700 bg-zinc-800/80 hover:border-zinc-500'
-      }`;
-
-      const thumb = renderFrameToCanvas2D(idx);
-      thumb.className = 'w-11 h-11 rounded bg-zinc-950 border border-zinc-800';
-
-      const badge = document.createElement('span');
-      badge.className = `text-[10px] font-mono mt-0.5 ${isSelected ? 'text-orange-400 font-bold' : isInGroup ? 'text-amber-300' : 'text-zinc-400'}`;
-      badge.textContent = `#${idx + 1}`;
-
-      card.appendChild(thumb);
-      card.appendChild(badge);
+      let item = thumbCards.get(fr);
+      if (!item) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        const thumb = document.createElement('canvas');
+        thumb.width = thumb.height = 44;
+        thumb.className = 'w-11 h-11 rounded bg-zinc-950 border border-zinc-800';
+        const badge = document.createElement('span');
+        card.append(thumb, badge);
       card.addEventListener('click', e => {
+        const idx = state.frames.indexOf(fr);
+        if (idx < 0) return;
         stopPlayback();
         commitSelection();
         if (frameMultiMode || e.ctrlKey || e.metaKey || e.shiftKey) {
@@ -2841,8 +2925,22 @@
         selectedLayers = new Set([getActiveFrame().activeLayerIdx]);
         refreshAllUI();
       });
-      framesList.appendChild(card);
+        item = {card, thumb, badge}; thumbCards.set(fr, item);
+      }
+      const {card, badge} = item;
+      const isSelected = idx === state.activeFrameIdx;
+      const isInGroup = selectedFrames.has(idx);
+      card.className = `relative flex flex-col items-center p-1 rounded-lg border shrink-0 transition ${
+        isSelected ? 'border-orange-500 bg-orange-950/50' : isInGroup ? 'border-amber-500/80 bg-amber-950/30' :
+        'border-zinc-700 bg-zinc-800/80 hover:border-zinc-500'}`;
+      badge.className = `text-[10px] font-mono mt-0.5 ${isSelected ? 'text-orange-400 font-bold' : isInGroup ? 'text-amber-300' : 'text-zinc-400'}`;
+      badge.textContent = `#${idx + 1}`;
+      if (framesList.children[idx] !== card) framesList.insertBefore(card, framesList.children[idx] || null);
+      // Explicit refresh can include multi-frame edits and undo; refresh visible cards lazily.
+      dirtyThumbs.add(fr);
     });
+    if (framesList.scrollLeft !== scroll) framesList.scrollLeft = scroll;
+    queueThumbs();
   }
 
   function refreshAllUI() {
@@ -3581,9 +3679,10 @@
       const cx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
       const cy = (e.touches[0].clientY + e.touches[1].clientY) / 2;
 
-      const prevZoom = state.zoomLevel;
+      const prevZoom = effectiveZoom();
       const newZoom = Math.max(0.25, Math.min(MAX_ZOOM, initialZoom * (dist / initialPinchDist)));
-      const scaleRatio = newZoom / prevZoom;
+      state.zoomLevel = newZoom;
+      const scaleRatio = effectiveZoom() / prevZoom;
 
       const wRect = workspace.getBoundingClientRect();
       const wCenterX = wRect.left + wRect.width / 2;
@@ -3599,7 +3698,6 @@
         state.panY = currRelY + (state.panY - prevRelY) * scaleRatio;
       }
 
-      state.zoomLevel = newZoom;
       lastPanCenter = [cx, cy];
       applyTransform();
     }
